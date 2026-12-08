@@ -1,0 +1,705 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Libreta marrón — archivo interactivo</title>
+
+  <style>
+    :root {
+      --fondo: #e8e1d5;
+      --texto: #2f2c27;
+      --texto-suave: #777064;
+      --linea: #c9c0b2;
+      --acento: #b94a2d;
+      --panel: #f1ece3;
+      --fondo-visor: #262522;
+      --ancho-maximo: 1680px;
+      --margen-lateral: 4vw;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--fondo);
+      color: var(--texto);
+      font-family: Arial, Helvetica, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    header {
+      padding: 28px var(--margen-lateral) 22px;
+      border-bottom: 1px solid var(--linea);
+      display: flex;
+      justify-content: space-between;
+      gap: 25px;
+      align-items: flex-start;
+      flex-wrap: wrap;
+    }
+    .eyebrow, .meta, .small {
+      font-size: 10px;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      color: var(--texto-suave);
+    }
+    h1 {
+      color: #641111;
+      font-size: clamp(36px, 5vw, 68px);
+      line-height: .98;
+      margin: 12px 0 8px;
+      letter-spacing: -.03em;
+    }
+    .subtitle {
+      color: #777064;
+      font-size: clamp(15px, 1.7vw, 19px);
+      max-width: 62ch;
+    }
+    main {
+      max-width: var(--ancho-maximo);
+      margin: auto;
+      padding: 24px var(--margen-lateral) 60px;
+    }
+    button, .file-label {
+      border: 1px solid var(--linea);
+      background: transparent;
+      color: var(--texto);
+      padding: 10px 12px;
+      font-size: 11px;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: background .15s ease, color .15s ease;
+    }
+    button:hover:not(:disabled), .file-label:hover { background: #dcd2c3; }
+    button:disabled { opacity: .35; cursor: default; }
+    button:focus-visible, .file-label:focus-visible, input:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+    .stage { display: grid; grid-template-columns: minmax(0, 1fr) 310px; gap: 16px; align-items: start; }
+    .observation { min-width: 0; border: 1px solid var(--linea); background: var(--panel); }
+    .viewer {
+      min-height: clamp(420px, 66vh, 760px);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      background: var(--fondo-visor);
+    }
+    canvas { display: block; width: 100%; height: auto; max-height: 68vh; object-fit: contain; cursor: crosshair; }
+    .counter, .caption {
+      position: absolute;
+      z-index: 1;
+      padding: 7px 9px;
+      color: #f1ece3;
+      background: #262522e8;
+      font: 10px/1.2 monospace;
+      letter-spacing: .1em;
+      pointer-events: none;
+    }
+    .counter { top: 16px; left: 16px; color: #fff; }
+    .caption { right: 16px; bottom: 16px; color: #f1ece3; }
+    .listening {
+      display: grid;
+      grid-template-columns: minmax(120px, .7fr) minmax(0, 1.5fr) auto;
+      gap: 12px;
+      align-items: center;
+      padding: 13px 16px;
+      border-top: 1px solid var(--linea);
+    }
+    .listening-title { font-size: 12px; font-weight: 700; }
+    .listening audio { display: block; width: 100%; min-width: 160px; }
+    .audio-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    input[type="file"] { display: none; }
+    .file-label { display: inline-block; white-space: nowrap; }
+    .audio-status { min-width: 0; overflow-wrap: anywhere; }
+    .sequence { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--linea); }
+    .nav { display: flex; gap: 8px; }
+    .thumbs { display: flex; gap: 8px; overflow-x: auto; padding: 0 14px 14px; }
+    .thumb { flex: 0 0 86px; height: 64px; padding: 0; overflow: hidden; background: #aaa; }
+    .thumb.active { outline: 2px solid var(--acento); outline-offset: 2px; }
+    .thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+    .mode button.active {
+      background: var(--texto);
+      color: var(--fondo);
+      border-color: var(--texto);
+    }
+    .side {
+      background: var(--panel);
+      padding: 20px;
+      border: 1px solid var(--linea);
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .side h2 { margin: 4px 0 0; font: normal 27px/1.1 Georgia, serif; }
+    .mode { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+    .mode button { padding: 10px 5px; }
+    .control { display: flex; flex-direction: column; gap: 8px; }
+    .control label { font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--texto-suave); }
+    input[type="range"] { width: 100%; accent-color: var(--acento); }
+    .value { color: var(--texto-suave); font: 12px Georgia, serif; }
+    .readout { min-height: 128px; padding: 13px; background: #e5ded2; font: 11px/1.8 monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .archivo { margin: 0; padding-top: 18px; border-top: 1px solid var(--linea); }
+    .archivo h2 { margin: 0 0 12px; font: normal 22px/1.1 Georgia, serif; }
+    .archivo .readout { min-height: 0; margin-bottom: 8px; }
+    .archivo details { margin-top: 12px; font-size: 12px; }
+    .archivo summary { cursor: pointer; }
+    .tabla-archivo { overflow-x: auto; }
+    .archivo table { width: 100%; border-collapse: collapse; font: 12px/1.5 monospace; }
+    .archivo td, .archivo th { padding: 7px; border-bottom: 1px solid var(--linea); text-align: left; }
+    .archivo td:first-child { overflow-wrap: anywhere; }
+    .note { max-width: 760px; margin: 36px 0; color: #70685d; font: 14px/1.75 Arial, sans-serif; }
+    footer {
+      border-top: 1px solid var(--linea);
+      padding: 16px var(--margen-lateral);
+      color: var(--texto-suave);
+      font-size: 10px;
+      letter-spacing: .08em;
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    @media (max-width: 900px) {
+      .stage { grid-template-columns: 1fr; }
+      .viewer { min-height: clamp(360px, 58vh, 620px); }
+      .side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .side h2, .mode { grid-column: 1 / -1; }
+    }
+    @media (max-width: 560px) {
+      :root { --margen-lateral: 5vw; }
+      header { padding-top: 20px; }
+      main { padding-top: 18px; }
+      .viewer { min-height: 330px; }
+      canvas { max-height: 54vh; }
+      .listening { grid-template-columns: 1fr; gap: 8px; }
+      .sequence { align-items: flex-start; flex-direction: column; }
+      .side { display: flex; padding: 16px; }
+      footer { line-height: 1.6; }
+    }
+  
+    /* Dirección visual: ficha documental / retícula editorial. */
+    :root {
+      --fondo: #f4f1e9; --panel: #f4f1e9; --texto: #292721;
+      --texto-suave: #625c50; --linea: #8e887a; --acento: #783e32;
+      --fondo-visor: #e6e0d3; --ancho-maximo: 1440px;
+      --margen-lateral: clamp(18px, 3.2vw, 48px);
+      --mono: "Courier New", Courier, monospace;
+    }
+    body { font-family: Arial, Helvetica, sans-serif; padding: clamp(12px, 3vw, 42px); }
+    header, main, footer { max-width: var(--ancho-maximo); margin-inline: auto; }
+    header { border: 1px solid var(--linea); padding: 0; gap: 0; align-items: stretch; flex-wrap: nowrap; }
+    header > div:first-child { flex: 1; min-width: 0; padding: 26px var(--margen-lateral) 30px; }
+    header > .meta { border-left: 1px solid var(--linea); padding: 26px 22px; width: 25%; line-height: 1.8; }
+    .eyebrow, .meta, .small, .control label { font-family: var(--mono); font-size: 11px; letter-spacing: .065em; line-height: 1.6; }
+    h1 { color: var(--texto); font-size: clamp(40px, 6vw, 82px); font-weight: 500; letter-spacing: -.055em; margin: 24px 0 18px; }
+    .subtitle { color: var(--texto); font: italic 17px/1.55 Georgia, serif; max-width: 65ch; }
+    main { padding: 0; border-inline: 1px solid var(--linea); }
+    .stage { grid-template-columns: minmax(0, 1fr) minmax(280px, 29%); gap: 0; align-items: stretch; }
+    .observation { border: 0; min-width: 0; }
+    .viewer { margin: 0; min-height: 0; padding: 45px 24px 38px; background: var(--fondo-visor); }
+    canvas { max-height: none; width: 100%; height: auto; }
+    .counter, .caption { background: var(--fondo); color: var(--texto); border: 1px solid var(--linea); font: 11px/1.3 var(--mono); letter-spacing: .04em; }
+    .counter { top: 10px; left: 12px; } .caption { bottom: 10px; right: 12px; }
+    .side { border: 0; border-left: 1px solid var(--linea); padding: 0; gap: 0; min-width: 0; }
+    .side > div, .side > section { padding: 18px 20px; border-bottom: 1px solid var(--linea); }
+    .side > div:first-child { padding-block: 24px; }
+    .side h2, .archivo h2 { font: 400 23px/1.15 Arial, sans-serif; letter-spacing: -.035em; margin: 8px 0 0; }
+    .mode { gap: 0; }
+    button, .file-label { font: 12px/1.35 var(--mono); letter-spacing: 0; border-color: var(--linea); border-radius: 0; padding: 10px 12px; }
+    button:hover:not(:disabled), .file-label:hover { background: #ded8ca; }
+    .mode button + button { border-left: 0; }
+    .mode button.active { background: var(--texto); color: var(--fondo); }
+    .control { gap: 12px; }
+    .control label { color: var(--texto); }
+    .value { font: 12px/1.4 var(--mono); color: var(--acento); }
+    input[type=range] { accent-color: var(--acento); margin: 4px 0; }
+    input[type=checkbox] { accent-color: var(--acento); }
+    .archivo { border-top: 0; }
+    .archivo h2 { margin: 0 0 18px; }
+    .archivo .readout { background: transparent; border: 1px solid var(--linea); padding: 12px; font: 12px/1.7 var(--mono); }
+    #archivoTotal::before, #archivoActual::before { display: block; font: 10px/1.4 var(--mono); color: var(--acento); letter-spacing: .08em; margin-bottom: 8px; }
+    #archivoTotal::before { content: "INVENTARIO / TOTAL"; }
+    #archivoActual::before { content: "FICHA / IMAGEN ACTUAL"; }
+    .archivo details { font: 12px/1.5 var(--mono); }
+    .archivo summary { padding: 10px 0; }
+    .archivo th { font-weight: normal; background: #e6e0d3; }
+    .archivo td, .archivo th { border: 1px solid var(--linea); }
+    .tabla-archivo { max-width: 100%; }
+    .listening { padding: 18px 20px; grid-template-columns: minmax(120px, 1fr) minmax(160px, 1.4fr); gap: 12px 20px; }
+    .listening-title { font: 400 15px/1.4 Arial, sans-serif; margin-top: 5px; }
+    .audio-tools { grid-column: 1 / -1; }
+    .listening audio { height: 40px; }
+    .sequence { padding: 14px 20px; }
+    .nav { gap: 0; } .nav button + button { border-left: 0; }
+    .thumbs { padding: 12px 20px 18px; border-top: 1px solid var(--linea); gap: 10px; counter-reset: ficha; }
+    .thumb { counter-increment: ficha; flex: 0 0 82px; height: 90px; background: transparent; padding: 4px; position: relative; }
+    .thumb img { height: 61px; object-fit: contain; }
+    .thumb::after { content: counter(ficha, decimal-leading-zero); display: block; font: 11px/18px var(--mono); text-align: left; }
+    .thumb.active { outline: 1px solid var(--acento); outline-offset: 1px; border-color: var(--acento); color: var(--acento); }
+    .note { max-width: none; margin: 0; border-top: 1px solid var(--linea); padding: 38px max(var(--margen-lateral), calc((100% - 760px)/2)) 48px; color: var(--texto); font: 18px/1.85 Georgia, serif; white-space: pre-line; }
+    footer { border: 1px solid var(--linea); padding: 18px var(--margen-lateral); font: 11px/1.6 var(--mono); }
+    footer span:first-child { max-width: 78ch; }
+    @media(max-width: 900px) {
+      .stage { grid-template-columns: 1fr; }
+      .side { border-left: 0; border-top: 1px solid var(--linea); display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+      .side > div:first-child, .side > .mode, .side > .archivo { grid-column: 1/-1; }
+      .side > .control { border-right: 1px solid var(--linea); }
+      .viewer { min-height: 0; }
+    }
+    @media(max-width: 560px) {
+      body { padding: 10px; }
+      header { flex-direction: column; }
+      header > div:first-child { padding: 20px 16px; }
+      header > .meta { width: 100%; border-left: 0; border-top: 1px solid var(--linea); padding: 10px 16px; }
+      .viewer { padding: 43px 8px 39px; }
+      canvas { max-height: none; }
+      .listening { grid-template-columns: 1fr; padding: 14px; }
+      .sequence { padding: 12px 14px; }
+      .side { display: flex; }
+      .side > .control { border-right: 0; }
+      .note { padding: 24px 16px 30px; font-size: 17px; }
+    }
+
+  
+    /* Nota de archivo / ficha contextual */
+    .archivo-cabecera #abrirNota { display:flex; justify-content:space-between; align-items:center; gap:12px; width:100%; margin-top:22px; text-align:left; color:var(--acento); }
+    #notaArchivo { padding:0; width:min(820px, calc(100% - 32px)); max-height:calc(100dvh - 32px); overflow:auto; border:1px solid var(--linea); border-radius:0; background:var(--fondo); color:var(--texto); }
+    #notaArchivo::backdrop { background:rgba(41,39,33,.48); }
+    .nota-barra { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px clamp(18px,4vw,42px); border-bottom:1px solid var(--linea); position:sticky; top:0; background:var(--fondo); z-index:2; }
+    .nota-cuerpo { padding:clamp(22px,5vw,48px); }
+    .nota-cuerpo h2 { font:400 clamp(30px,5vw,48px)/1.08 Arial,sans-serif; letter-spacing:-.045em; margin:14px 0 28px; }
+    .nota-cuerpo p { font:17px/1.75 Georgia,serif; margin:0 0 22px; }
+    .nota-autoria { border-top:1px solid var(--linea); padding:24px clamp(22px,5vw,48px); display:grid; grid-template-columns: minmax(90px, .6fr) minmax(0,2fr); gap:20px; }
+    .nota-autoria h3 { font:400 24px/1.2 Arial,sans-serif; margin:0 0 10px; }
+    .nota-autoria p { font:14px/1.65 Arial,sans-serif; margin:0 0 14px; }
+    .nota-autoria a { color:var(--acento); font:12px/1.6 var(--mono); text-underline-offset:3px; overflow-wrap:anywhere; }
+    @media(max-width:600px) { .nota-autoria { grid-template-columns:1fr; gap:8px; } .nota-cuerpo p { font-size:16px; } }
+    body:has(#notaArchivo[open]) { overflow:hidden; }
+
+  
+    /* Intervenciones afectivas / anotaciones sobre la ficha */
+    .subtitle { position:relative; margin-top:24px; padding:16px 0 4px 22px; border-top:1px solid var(--linea); color:var(--acento); font: 400 clamp(16px,1.8vw,21px)/1.65 var(--mono); max-width: 65ch; }
+    .subtitle::before { content:''; position:absolute; left:2px; top:20px; height:28px; width:8px; border-left:2px solid var(--acento); border-bottom:1px solid var(--acento); transform:rotate(-7deg); }
+    .recorte-literario { border-top:1px solid var(--linea); padding:clamp(28px,5vw,70px) var(--margen-lateral); }
+    .recorte-literario .small { max-width:760px; margin:0 auto 14px; color:var(--texto-suave); }
+    .recorte-literario .note { box-sizing:border-box; max-width:760px; margin:0 auto; padding:clamp(20px,4vw,44px); background:#eee8da; border:1px solid #c9bfae; border-left:2px solid var(--acento); color:var(--acento); font:400 clamp(15px,1.5vw,18px)/1.85 var(--mono); white-space:pre-line; overflow-wrap:anywhere; }
+    footer { flex-wrap:wrap; gap:16px; align-items:center; }
+    #abrirCitas { color:var(--acento); margin-left:auto; }
+    #citasArchivo { padding:0; width:min(820px,calc(100% - 32px)); max-height:calc(100dvh - 32px); overflow:auto; border:1px solid var(--linea); border-radius:0; background:var(--fondo); color:var(--texto); }
+    #citasArchivo::backdrop { background:rgba(41,39,33,.48); }
+    body:has(#citasArchivo[open]) { overflow:hidden; }
+    .cita-item { border-top:1px solid var(--linea); padding:20px 0; }
+    .cita-item h3 { font:12px/1.5 var(--mono); margin:0 0 12px; color:var(--acento); }
+    .cita-item p { margin:0 0 12px; overflow-wrap:anywhere; }
+    #estadoCopia { min-height:1.6em; }
+    @media(max-width:560px) { #abrirCitas { margin-left:0; } .subtitle { padding-left:16px; } }
+
+</style>
+</head>
+
+<body>
+  <header>
+    <div>
+      <div class="eyebrow"> Correspondencias afectivas/ Archivo materia visual</div>
+      <h1>Libreta Marrón</h1>
+      <div class="subtitle">Como ríe la vida, me guardo la libreta en la mochila… ¿todo, todo se olvida? </div>
+    </div>
+    <div class="meta archivo-cabecera">Exploración interactiva<br>Prototipo editable
+      <button type="button" id="abrirNota" aria-haspopup="dialog" aria-controls="notaArchivo">Nota de archivo <span aria-hidden="true">↗</span></button>
+    </div>
+  </header>
+
+  <main>
+    <div class="stage">
+      <section class="observation" aria-label="Espacio de observación">
+        <div class="viewer" id="viewer">
+          <div class="counter" id="counter">IMAGEN 01 / 22</div>
+          <canvas id="canvas" width="1200" height="760"></canvas>
+          <div class="caption" id="caption">SUPERFICIE / ESCANEO</div>
+        </div>
+        <div class="listening">
+          <div>
+            <div class="small">Espacio de escucha</div>
+            <div class="listening-title">Libreta marrón / lectura en voz alta</div>
+          </div>
+          <audio id="lectura" controls preload="metadata" aria-label="Lectura de Libreta marrón">
+            <source src="audio/Libreta_Marron.mp3" type="audio/mpeg">
+          </audio>
+          <div class="audio-tools">
+
+            <span class="small audio-status" id="audioEstado" aria-live="polite">Lectura / audio incluido.</span>
+          </div>
+        </div>
+        <div class="sequence">
+          <div class="nav">
+            <button id="prev">← Anterior</button>
+            <button id="next">Siguiente →</button>
+          </div>
+          <div class="meta">← → para recorrer</div>
+        </div>
+
+        <div class="thumbs" id="thumbs"></div>
+      </section>
+
+      <aside class="side">
+        <div>
+          <div class="small">Archivo visual / 01</div>
+          <h2>Modos de observación</h2>
+        </div>
+        <div class="mode" role="group" aria-label="Modos de representación">
+          <button class="active" data-mode="image" aria-pressed="true">Imagen</button>
+          <button data-mode="pixels" aria-pressed="false">Píxeles</button>
+        </div>
+
+        <div class="control">
+          <label for="zoom">Ampliación <span class="value" id="zoomVal">1.0×</span></label>
+          <input id="zoom" type="range" min="1" max="5" step=".1" value="1">
+        </div>
+
+        <div class="control">
+          <label for="pixel">Tamaño de píxel <span class="value" id="pixelVal">12</span></label>
+          <input id="pixel" type="range" min="2" max="48" value="12">
+        </div>
+
+        <div class="control">
+          <label><input id="overlay" type="checkbox"> Superponer imagen siguiente</label>
+          <input id="opacity" type="range" min="0" max="100" value="40" aria-label="Opacidad de superposición">
+          <span class="value" id="opacityVal">40% de opacidad</span>
+        </div>
+        <section class="archivo" aria-labelledby="archivoTitulo">
+          <h2 id="archivoTitulo">Anatomía digital del archivo</h2>
+          <div class="readout" id="archivoTotal" aria-live="polite">Calculando…</div>
+          <div class="readout" id="archivoActual"></div>
+          <details>
+            <summary>Dimensiones y peso de cada imagen</summary>
+            <div class="tabla-archivo"><table>
+              <thead><tr><th>Archivo</th><th>Dimensiones (px)</th><th>Píxeles</th><th>Bytes</th><th>Formato</th></tr></thead>
+              <tbody id="archivoFilas"></tbody>
+            </table></div>
+          </details>
+        </section>
+      </aside>
+    </div>
+    <section class="recorte-literario" aria-label="Fragmento literario"><div class="small">ANOTACIÓN / FRAGMENTO</div>
+    <p class="note">
+      Me diste la libreta en una de mis visitas semanales. Aún no se si fue un tesoro o un ancla. 
+      Me dijiste: esto es lo mejor que tengo de la colimba. Conocí gente extraordinaria, venían de otros lugares, algunos estaban contentos porque tenían comida todos los días y, además, los que sabíamos, les enseñábamos a leer y a escribir a los que no sabían en el rato que teníamos libre. 
+Como me tocó en la fuerza aérea, la hice tres veces. Me escapaba, porque no me aguantaba estar adentro. Rompía el alambre, alguno de afuera me dejaba la bici cerca y me volvía a Matienzo hasta que me iban a buscar o decidía volver. Igual me iban a ir a buscar. Si volvía tenía menos castigo. Igual no me importaba, porque no aguantaba que me dieran órdenes.
+Su relato es como un televisor prendido, mientras, me pierdo en las fotos naranjas de los momentos memorables. Un souvenir al estilo: “recuerdo de mi paso por el ejército”. Cínico y real, la escuela, practicando tiro, el entrenamiento físico. Todos esos cuerpos masculinos dispuestos en la intemperie con uniforme y sin gesto. No percibí que vos te quedaste en silencio, es que yo me fui entre las fotos. Y vuelve tu voz. 
+
+    </p>
+    </section>
+  </main>
+
+  <footer>
+    <span>Libreta Marrón (2019–2026) por Candela Gencarelli (Córdoba, Argentina) se distribuye bajo una Licencia Creative Commons Atribución-NoComercial-SinDerivadas 4.0 </span>
+    <span>PROTOTIPO WEB</span>
+    <button type="button" id="abrirCitas" aria-haspopup="dialog" aria-controls="citasArchivo">Citación / Atribución ↗</button>
+  </footer>
+
+  <script>
+    const TITULO_DE_LA_OBRA = "Libreta marrón";
+    const IMAGENES = [
+      "imagenes/00-tapa.jpg",
+      "imagenes/01-libreta-abierta.webp",
+      "imagenes/02-fotografia-en-la-mano.jpg",
+      "imagenes/03-fotografia-en-la-mano.jpg",
+      "imagenes/04-fotografia-en-la-mano.webp",
+      "imagenes/05-dorso.jpg",
+      "imagenes/06-dorso.jpg",
+      "imagenes/07-frente-y-dorso.jpg",
+      "imagenes/08-merge-frente-y-dorso.jpg",
+      "imagenes/09-FMA.jpg",
+      "imagenes/10-el-rancho.webp",
+      "imagenes/11-escuela.jpg",
+      "imagenes/12-hoja-suelta.jpg",
+      "imagenes/13-pliegue.jpg",
+      "imagenes/14-tiro.jpg",
+      "imagenes/15-carpas.jpg",
+      "imagenes/16-sigue-señalando.jpg",
+      "imagenes/17-es-tira-do.jpg",
+      "imagenes/18-miran.jpg",
+      "imagenes/19-sueño-vigilado.jpg",
+      "imagenes/20-dorso.jpg",
+      "imagenes/21-Himno.jpg"
+    ];
+    const METADATOS = {"imagenes/00-tapa.jpg": {"bytes": 1080741, "format": "JPEG", "width": 2550, "height": 3510}, "imagenes/01-libreta-abierta.webp": {"bytes": 206400, "format": "WEBP", "width": 2048, "height": 1488}, "imagenes/02-fotografia-en-la-mano.jpg": {"bytes": 4440404, "format": "JPEG", "width": 5100, "height": 7019}, "imagenes/03-fotografia-en-la-mano.jpg": {"bytes": 4662597, "format": "JPEG", "width": 5100, "height": 7019}, "imagenes/04-fotografia-en-la-mano.webp": {"bytes": 113228, "format": "WEBP", "width": 1488, "height": 2048}, "imagenes/05-dorso.jpg": {"bytes": 702268, "format": "JPEG", "width": 2550, "height": 3510}, "imagenes/06-dorso.jpg": {"bytes": 768757, "format": "JPEG", "width": 2550, "height": 3510}, "imagenes/07-frente-y-dorso.jpg": {"bytes": 946022, "format": "JPEG", "width": 2550, "height": 3510}, "imagenes/08-merge-frente-y-dorso.jpg": {"bytes": 1086048, "format": "JPEG", "width": 2550, "height": 3510}, "imagenes/09-FMA.jpg": {"bytes": 1227574, "format": "JPEG", "width": 2550, "height": 3510}, "imagenes/10-el-rancho.webp": {"bytes": 212154, "format": "WEBP", "width": 2048, "height": 1488}, "imagenes/11-escuela.jpg": {"bytes": 1441135, "format": "JPEG", "width": 2550, "height": 3510}, "imagenes/12-hoja-suelta.jpg": {"bytes": 5565633, "format": "JPEG", "width": 5100, "height": 7019}, "imagenes/13-pliegue.jpg": {"bytes": 1482618, "format": "JPEG", "width": 2550, "height": 3510}, "imagenes/14-tiro.jpg": {"bytes": 1301533, "format": "JPEG", "width": 2550, "height": 3510}, "imagenes/15-carpas.jpg": {"bytes": 1669365, "format": "JPEG", "width": 2550, "height": 3510}, "imagenes/16-sigue-señalando.jpg": {"bytes": 1282176, "format": "JPEG", "width": 2550, "height": 3510}, "imagenes/17-es-tira-do.jpg": {"bytes": 1670046, "format": "JPEG", "width": 2550, "height": 3510}, "imagenes/18-miran.jpg": {"bytes": 5939490, "format": "JPEG", "width": 5100, "height": 7019}, "imagenes/19-sueño-vigilado.jpg": {"bytes": 1420718, "format": "JPEG", "width": 2550, "height": 3510}, "imagenes/20-dorso.jpg": {"bytes": 3921766, "format": "JPEG", "width": 5100, "height": 7019}, "imagenes/21-Himno.jpg": {"bytes": 1417927, "format": "JPEG", "width": 2550, "height": 3510}};
+    const ZOOM_INICIAL = 1;
+    const PIXEL_INICIAL = 12;
+    const OPACIDAD_INICIAL = 40;
+    const TEXTOS_MODO = {
+      image: "SUPERFICIE / ESCANEO",
+      pixels: "MATRIZ / PIXELACIÓN"
+    };
+
+    let images = IMAGENES.map((src, i) => ({
+      src,
+      label: `Imagen ${String(i + 1).padStart(2, "0")}`,
+      img: null
+    }));
+
+    let currentIndex = 0;
+    let currentMode = "image";
+    let zoom = ZOOM_INICIAL;
+    let pixelSize = PIXEL_INICIAL;
+    let overlayEnabled = false;
+    let overlayOpacity = OPACIDAD_INICIAL;
+    const canvas = document.getElementById("canvas");
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    const thumbnails = document.getElementById("thumbs");
+
+    document.title = TITULO_DE_LA_OBRA;
+
+    function loadImage(item) {
+      return new Promise((resolve, reject) => {
+        if (item.img) return resolve(item.img);
+
+        const image = new Image();
+        image.onload = () => {
+          item.img = image;
+          resolve(image);
+        };
+        image.onerror = () => reject(new Error("No se pudo cargar: " + item.src));
+        image.src = item.src;
+      });
+    }
+
+    function fittedRectangle(image) {
+      const scale = Math.min(canvas.width / image.width, canvas.height / image.height);
+      const width = image.width * scale;
+      const height = image.height * scale;
+      return { x: (canvas.width - width) / 2, y: (canvas.height - height) / 2, width, height };
+    }
+
+    function displayedRectangle(image) {
+      const rect = fittedRectangle(image);
+      const width = rect.width * zoom, height = rect.height * zoom;
+      return { x: canvas.width / 2 - width / 2, y: canvas.height / 2 - height / 2, width, height };
+    }
+
+    function drawImage(image, x, y, width, height, opacity = 1) {
+      context.save();
+      context.globalAlpha = opacity;
+      if (currentMode === "pixels") {
+        const smallCanvas = document.createElement("canvas");
+        smallCanvas.width = Math.max(8, Math.round(width / pixelSize));
+        smallCanvas.height = Math.max(8, Math.round(height / pixelSize));
+        const smallContext = smallCanvas.getContext("2d");
+        smallContext.drawImage(image, 0, 0, smallCanvas.width, smallCanvas.height);
+        context.imageSmoothingEnabled = false;
+        context.drawImage(smallCanvas, x, y, width, height);
+      } else {
+        context.imageSmoothingEnabled = true;
+        context.drawImage(image, x, y, width, height);
+      }
+      context.restore();
+    }
+
+    async function render() {
+      if (!images.length) return;
+      const image = await loadImage(images[currentIndex]);
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      context.fillStyle = getComputedStyle(document.documentElement)
+        .getPropertyValue("--fondo-visor");
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      const rect = displayedRectangle(image);
+      drawImage(image, rect.x, rect.y, rect.width, rect.height);
+
+      if (overlayEnabled && images.length > 1) {
+        const nextImage = await loadImage(images[(currentIndex + 1) % images.length]);
+        drawImage(nextImage, rect.x, rect.y, rect.width, rect.height, overlayOpacity / 100);
+      }
+
+      document.getElementById("counter").textContent =
+        `IMAGEN ${String(currentIndex + 1).padStart(2, "0")} / ${String(images.length).padStart(2, "0")}`;
+      document.getElementById("caption").textContent = TEXTOS_MODO[currentMode];
+      document.getElementById("prev").disabled = currentIndex === 0;
+      document.getElementById("next").disabled = currentIndex === images.length - 1;
+      [...thumbnails.children].forEach((element, i) => {
+        element.classList.toggle("active", i === currentIndex);
+      });
+      mostrarActual();
+    }
+
+    function createThumbnails() {
+      thumbnails.innerHTML = "";
+
+      images.forEach((item, i) => {
+        const button = document.createElement("button");
+        button.className = "thumb" + (i === currentIndex ? " active" : "");
+
+        const image = document.createElement("img");
+        image.src = item.src;
+        image.alt = item.label;
+
+        button.appendChild(image);
+        button.title = item.label;
+        button.addEventListener("click", () => {
+          currentIndex = i;
+          render();
+        });
+
+        thumbnails.appendChild(button);
+      });
+    }
+
+    document.getElementById("prev").addEventListener("click", () => {
+      currentIndex = Math.max(0, currentIndex - 1);
+      render();
+    });
+
+    document.getElementById("next").addEventListener("click", () => {
+      currentIndex = Math.min(images.length - 1, currentIndex + 1);
+      render();
+    });
+
+    document.querySelectorAll("[data-mode]").forEach(button => {
+      button.addEventListener("click", () => {
+        currentMode = button.dataset.mode;
+
+        document.querySelectorAll("[data-mode]").forEach(other => {
+          other.classList.toggle("active", other === button);
+          other.setAttribute("aria-pressed", other === button);
+        });
+        render();
+      });
+    });
+
+    document.getElementById("zoom").addEventListener("input", event => {
+      zoom = Number(event.target.value);
+      document.getElementById("zoomVal").textContent = zoom.toFixed(1) + "×";
+      render();
+    });
+
+    document.getElementById("pixel").addEventListener("input", event => {
+      pixelSize = Number(event.target.value);
+      document.getElementById("pixelVal").textContent = pixelSize;
+      render();
+    });
+
+    document.getElementById("overlay").addEventListener("change", event => {
+      overlayEnabled = event.target.checked;
+      render();
+    });
+
+    document.getElementById("opacity").addEventListener("input", event => {
+      overlayOpacity = Number(event.target.value);
+      document.getElementById("opacityVal").textContent =
+        overlayOpacity + "% de opacidad";
+      render();
+    });
+
+    document.addEventListener("keydown", event => {
+      if (event.target.closest("input, audio, button, textarea, select, summary, [contenteditable]")) return;
+      if (event.key === "ArrowRight") {
+        currentIndex = Math.min(images.length - 1, currentIndex + 1);
+        render();
+      }
+
+      if (event.key === "ArrowLeft") {
+        currentIndex = Math.max(0, currentIndex - 1);
+        render();
+      }
+    });
+
+    const numero = n => n == null ? "—" : n.toLocaleString("es-AR");
+    const peso = n => n == null ? "—" : numero(n) + " bytes (" + (n/1000000).toLocaleString("es-AR",{maximumFractionDigits:3}) + " MB)";
+    let versionArchivo = 0;
+    function mostrarActual() {
+      const item = images[currentIndex];
+      const m = item?.metadata;
+      document.getElementById("archivoActual").textContent = m ?
+        `${m.name} · ${numero(m.width)} × ${numero(m.height)} px · ${peso(m.bytes)} · ${m.format}` :
+        "Imagen actual: calculando…";
+    }
+    async function calcularArchivo() {
+      const version = ++versionArchivo;
+      const secuencia = images.slice();
+      const filas = document.getElementById("archivoFilas");
+      filas.replaceChildren();
+      document.getElementById("archivoTotal").textContent = "Calculando…";
+      for (const item of secuencia) {
+        const base = METADATOS[item.src];
+        let bytes = item.file?.size ?? base?.bytes ?? null;
+        let format = item.file?.type?.split("/")[1]?.toUpperCase() || base?.format || "—";
+        let width = null, height = null;
+        try {
+          const im = await loadImage(item);
+          width = im.naturalWidth; height = im.naturalHeight;
+        } catch {}
+        if (!item.file && location.protocol !== "file:") {
+          try {
+            const response = await fetch(item.src);
+            if (response.ok) {
+              const blob = await response.blob();
+              bytes = blob.size;
+              format = blob.type.split("/")[1]?.toUpperCase() || format;
+            }
+          } catch {}
+        }
+        if (version !== versionArchivo) return;
+        item.metadata = {name:item.file?.name || item.src.split("/").pop(),width,height,bytes,format};
+        const tr = document.createElement("tr");
+        for (const value of [item.metadata.name, width == null ? "—" : `${numero(width)} × ${numero(height)}`,width == null ? "—" : numero(width*height),numero(bytes),format]) {
+          const td = document.createElement("td"); td.textContent = value; tr.append(td);
+        }
+        filas.append(tr);
+        mostrarActual();
+      }
+      const datos = secuencia.map(i=>i.metadata);
+      const completos = datos.every(m=>m.width != null && m.height != null);
+      const pesos = datos.every(m=>m.bytes != null);
+      document.getElementById("archivoTotal").textContent =
+        `${datos.length} imágenes · ${completos ? numero(datos.reduce((s,m)=>s+m.width*m.height,0)) : "—"} píxeles totales · ${pesos ? peso(datos.reduce((s,m)=>s+m.bytes,0)) : "peso incompleto"} · ${[...new Set(datos.map(m=>m.format))].join(" / ")}`;
+    }
+    const lectura = document.getElementById("lectura");
+    const audioEstado = document.getElementById("audioEstado");
+    lectura.addEventListener("loadedmetadata",()=>{audioEstado.textContent="Lectura / audio disponible";});
+    lectura.addEventListener("error",()=>{audioEstado.textContent="Grabación no disponible.";});
+
+    calcularArchivo();
+    createThumbnails();
+    render();
+  </script>
+
+  <dialog id="notaArchivo" aria-labelledby="notaTitulo">
+    <div class="nota-barra"><span class="small">Ficha contextual / 01</span><button type="button" id="cerrarNota" autofocus>Cerrar ×</button></div>
+    <div class="nota-cuerpo">
+      <div class="small">Obra / 2019–2026</div>
+      <h2 id="notaTitulo">Sobre Libreta Marrón (2019–2026)</h2>
+      <p>En 2019, mi abuelo me entregó una libreta que conserva imágenes y recuerdos de su paso por el servicio militar obligatorio en la Fuerza Aérea Argentina, a finales de la década de 1950, en Córdoba. Desde entonces, he vuelto a mirar sus páginas en distintos momentos, movida por una inquietud que atraviesa mi trabajo artístico y de investigación: pensar la guerra como una tecnología de inscripción sobre los cuerpos y la memoria. Entre fotografías, rituales, ejercicios de obediencia y escenas de camaradería, la libreta documenta tanto un momento de la vida de mi abuelo como un modo de producir la masculinidad. El papel se oxida, los colores se desvanecen y las imágenes se deterioran, pero ¿qué permanece de aquello que las produjo? Una generación entrega un objeto a otra, aunque no necesariamente le entrega el mismo significado.</p>
+      <p>En 2026, este proceso de indagación toma la forma de una obra digital interactiva que decido compartir como un ítem de archivo. A través de operaciones de ampliación, transparencia, superposición y descomposición de las imágenes en su matriz de píxeles, propongo distintos modos de acercarnos a este objeto. No me interesa tanto preservar intacto un recuerdo como explorar las posibilidades de construir un archivo sensible e inestable, permeable a las intervenciones del presente. Una invitación a detenernos en la materialidad de las imágenes, en aquello que se pierde con el paso del tiempo y en las formas de disciplinamiento que sobreviven a su deterioro.</p>
+    </div>
+    <div class="nota-autoria">
+      <div class="small">Autoría /<br>Procedencia</div>
+      <div><h3>Candela Gencarelli</h3><p>Artista, docente e investigadora.<br>Concepto, diseño y desarrollo de <em>Libreta Marrón</em>.<br>Córdoba, Argentina.</p>
+      <a href="https://www.instagram.com/candegenca/" target="_blank" rel="noopener noreferrer">@candegenca ↗</a> · <a href="https://cicatriz.ar/" target="_blank" rel="noopener noreferrer">cicatriz.ar ↗</a></div>
+    </div>
+  </dialog>
+  <script>
+    (() => {
+      const nota = document.getElementById('notaArchivo');
+      const abrir = document.getElementById('abrirNota');
+      abrir.addEventListener('click', () => { nota.showModal(); nota.scrollTop = 0; });
+      document.getElementById('cerrarNota').addEventListener('click', () => nota.close());
+      nota.addEventListener('close', () => abrir.focus());
+      nota.addEventListener('keydown', event => event.stopPropagation());
+    })();
+  </script>
+
+<dialog id="citasArchivo" aria-labelledby="citasTitulo"><div class="nota-barra"><span class="small">Ficha de atribución / 02</span><button type="button" id="cerrarCitas" autofocus>Cerrar ×</button></div><div class="nota-cuerpo"><h2 id="citasTitulo">Cómo citar esta obra</h2><section class="cita-item"><h3>Formato APA (7.ª edición)</h3><p>Gencarelli, C. (2026). <em>Libreta Marrón</em> [Obra digital interactiva]. Córdoba, Argentina.</p><button type="button" class="copiarCita">Copiar cita</button></section><section class="cita-item"><h3>Formato Chicago (Arte / Humanidades)</h3><p>Gencarelli, Candela. <em>Libreta Marrón</em>. 2026. Obra digital interactiva. Córdoba, Argentina.</p><button type="button" class="copiarCita">Copiar cita</button></section><section class="cita-item"><h3>Formato breve para redes sociales o menciones de prensa</h3><p><em>Libreta Marrón</em> (2026), obra digital interactiva de Candela Gencarelli (Córdoba, AR).</p><button type="button" class="copiarCita">Copiar cita</button></section><div id="estadoCopia" class="small" role="status"></div></div></dialog>
+<script>
+(() => {
+ const dialog = document.getElementById('citasArchivo'), abrir = document.getElementById('abrirCitas'), estado = document.getElementById('estadoCopia');
+ abrir.addEventListener('click',()=>{estado.textContent='';dialog.showModal();dialog.scrollTop=0;});
+ document.getElementById('cerrarCitas').addEventListener('click',()=>dialog.close());
+ dialog.addEventListener('close',()=>abrir.focus());
+ dialog.addEventListener('keydown',e=>e.stopPropagation());
+ dialog.querySelectorAll('.copiarCita').forEach(btn=>btn.addEventListener('click',async()=>{
+ const p=btn.previousElementSibling;
+ try { await navigator.clipboard.writeText(p.textContent); estado.textContent='Cita copiada.'; }
+ catch { const r=document.createRange();r.selectNodeContents(p);const sel=window.getSelection();sel.removeAllRanges();sel.addRange(r);estado.textContent='Texto seleccionado. Copialo con Ctrl+C o Cmd+C.'; }
+ }));
+})();
+</script>
+</body>
+</html>
